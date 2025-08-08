@@ -11,6 +11,7 @@ import PokemonTypeSelector from "@/components/pokemon-type-selector"
 import ReportsTable from "@/components/reports-table"
 import { getPokemonTypes } from "@/services/pokemon-service"
 import { getReports, createReport } from "@/services/report-service"
+import NumberPokemonsForm from "@/components/ui/numberPokemonsForm"
 
 export default function PokemonReportsPage() {
   const [pokemonTypes, setPokemonTypes] = useState([])
@@ -72,32 +73,33 @@ export default function PokemonReportsPage() {
     loadReports()
   }, [])
 
-  // Función para capturar todos los Pokémon del tipo seleccionado
-  const catchThemAll = async () => {
-    if (!selectedType) return
+  const [showModal, setShowModal] = useState(false);
+  const [pokemonCount, setPokemonCount] = useState(null);
+
+  const handleConfirm = async (count) => {
+    setPokemonCount(count);
+    setShowModal(false);
+
+    if (!selectedType) return;
 
     try {
-      setCreatingReport(true)
+      setCreatingReport(true);
 
-      // Crear un nuevo reporte usando la API
-      await createReport(selectedType)
+      // Aquí envías el tipo y opcionalmente el count al backend
+      await createReport(selectedType, count); // <-- Asegúrate que tu servicio soporte count
 
-      // Mostrar notificación de éxito
-      toast.success(`Se ha generado un nuevo reporte para el tipo ${selectedType}.`)
+      toast.success(
+        `Se ha generado un nuevo reporte para el tipo ${selectedType}${count ? ` con ${count} Pokémon(s)` : ""}.`
+      );
 
-      // Refrescar la tabla para mostrar el nuevo reporte
-      await loadReports()
-
-      setCreatingReport(false)
+      await loadReports();
     } catch (error) {
-      console.error("Error creating report:", error)
-
-      // Mostrar notificación de error
-      toast.error("No se pudo crear el reporte. Por favor, intenta de nuevo.")
-
-      setCreatingReport(false)
+      console.error("Error creating report:", error);
+      toast.error("No se pudo crear el reporte. Por favor, intenta de nuevo.");
+    } finally {
+      setCreatingReport(false);
     }
-  }
+  };
 
   // Función para descargar el CSV
   const handleDownloadCSV = (url) => {
@@ -132,12 +134,13 @@ export default function PokemonReportsPage() {
             </div>
             <div className="w-full md:w-1/3">
               <Button
-                onClick={catchThemAll}
+                onClick={() => setShowModal(true)}
                 disabled={!selectedType || isLoading || creatingReport}
                 className="w-full font-bold"
               >
                 {creatingReport ? "Creating..." : isLoading ? "Loading..." : "Catch them all!"}
               </Button>
+
             </div>
           </div>
 
@@ -149,6 +152,14 @@ export default function PokemonReportsPage() {
           />
         </CardContent>
       </Card>
+      
+      <NumberPokemonsForm
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onConfirm={handleConfirm}
+      />
+
     </div>
+    
   )
 }

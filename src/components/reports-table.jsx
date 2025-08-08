@@ -6,6 +6,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Skeleton } from "@/components/ui/skeleton"
+import ConfirmModal from "./ui/ConfirmModal"
+import { deleteReport } from "@/services/report-service"
 
 export default function ReportsTable({ reports, loading, onRefresh, onDownload }) {
   const [refreshing, setRefreshing] = useState(false)
@@ -77,7 +79,7 @@ export default function ReportsTable({ reports, loading, onRefresh, onDownload }
   // Verificar si el status es "completed"
   const isStatusCompleted = (report) => {
     const status = getPropertyValue(report, "status")
-    return status && status.toLowerCase() === "completed"
+    return status && status.toLowerCase() === "deliver"
   }
 
   // Manejar la descarga del CSV
@@ -89,6 +91,28 @@ export default function ReportsTable({ reports, loading, onRefresh, onDownload }
     }
     onDownload(url)
   }
+
+  const [openModal, setOpenModal] = useState(false);
+  const [selectedReportId, setSelectedReportId] = useState(false);
+  const [loadingDelete, setLoadingDelete] = useState(false);
+
+
+  const handleDeleteClick = (reportId) => {
+    setSelectedReportId(reportId);
+    setOpenModal(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    try {
+      setLoadingDelete(true); // mostrar loader
+      setOpenModal(false);
+      let response = await deleteReport(selectedReportId); // esperar que termine
+      response && await handleRefresh(); // refrescar la tabla
+
+    } finally {
+      setLoadingDelete(false); // ocultar loader
+    }
+  };
 
   // Manejar el refresco de la tabla
   const handleRefresh = async () => {
@@ -153,7 +177,9 @@ export default function ReportsTable({ reports, loading, onRefresh, onDownload }
               <TableHead className="w-[200px]">
                 <div className="flex items-center">Updated</div>
               </TableHead>
-              <TableHead className="w-[80px]">Action</TableHead>
+              <TableHead className="w-[200px]">Sample Size</TableHead>
+              <TableHead className="w-[80px]">Download</TableHead>
+              <TableHead className="w-[80px]">Delete</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -175,12 +201,18 @@ export default function ReportsTable({ reports, loading, onRefresh, onDownload }
                   </TableCell>
                   <TableCell>{getPropertyValue(report, "created")}</TableCell>
                   <TableCell>{getPropertyValue(report, "updated")}</TableCell>
+                  <TableCell>{(getPropertyValue(report, "sample_size") == 0)? "All": getPropertyValue(report, "sample_size")}</TableCell>
                   <TableCell>
                     {isStatusCompleted(report) && (
                       <Button variant="ghost" size="icon" onClick={() => handleDownload(report)} title="Download CSV">
                         <Download className="h-4 w-4" />
                       </Button>
                     )}
+                  </TableCell>
+                  <TableCell >
+                    <Button variant="ghost" className="bg-red-500 hover:bg-red-700" onClick={() => handleDeleteClick(getPropertyValue(report, "reportId"))}>
+                        Delete
+                      </Button>
                   </TableCell>
                 </TableRow>
               ))
@@ -193,6 +225,24 @@ export default function ReportsTable({ reports, loading, onRefresh, onDownload }
             )}
           </TableBody>
         </Table>
+      )}
+      <ConfirmModal
+        isOpen={openModal}
+        onClose={() => setOpenModal(false)}
+        onConfirm={handleConfirmDelete}
+      />
+      {loadingDelete && (
+        <div
+            role="alert"
+            class="fixed top-4 right-4 z-10 w-64 shadow-lg"
+          >
+            <div class="bg-red-500 text-white font-bold rounded-t px-4 py-2">
+              ¡Eliminando!
+            </div>
+            <div class="border border-t-0 border-red-400 rounded-b bg-red-100 px-4 py-3 text-red-700">
+              <p>Eliminando reporte...</p>
+            </div>
+          </div>
       )}
     </div>
   )
